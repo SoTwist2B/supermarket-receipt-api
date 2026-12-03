@@ -1,7 +1,7 @@
 # Contrat métier — Supermarket Receipt
 
-Ce document est la référence fonctionnelle de l’exercice. Les résultats actuels du starter peuvent
-être incorrects : les tests fournis ne couvrent pas toutes les règles. On travaille sur une caisse
+Ce document est la référence fonctionnelle de l’exercice. La version de fin de J2 corrige les
+défauts étudiés en J1 et ajoute des tests unitaires et HTTP. On travaille sur une caisse
 simplifiée, pas sur une application de paiement ou une réglementation de facturation.
 
 ## Catalogue
@@ -13,10 +13,18 @@ simplifiée, pas sur une application de paiement ou une réglementation de factu
 | `rice` | Sac de riz | `piece` | 249 | 10 % de réduction |
 | `milk` | Brique de lait | `piece` | 100 | Aucune |
 
-Le catalogue est fixe pour l’exercice. Un client ne peut ni choisir un prix, ni fournir un pourcentage,
+Les quatre produits ci-dessus forment le catalogue initial. Un client HTTP ne peut ni choisir un prix, ni fournir un pourcentage,
 ni changer une unité. Les identifiants sont exacts et sensibles à la casse : pas d’alias ou de conversion.
 Dans `GET /catalog`, chaque produit expose aussi `promotion` (`none`, `percentage`, `three_for_two`)
 et `discount_percent` (0 pour les promotions autres qu’un pourcentage).
+
+Les produits et leurs prix sont des données ; les promotions sont des règles écrites dans le code
+(`PROMOTIONS` dans `checkout.py`). Sans base de données, l’API utilise le catalogue par défaut du
+code (`DEFAULT_PRODUCTS`), identique au tableau ci-dessus. Quand la variable `DATABASE_URL` est
+définie, l’API lit au démarrage les produits et les prix de la table `products` de PostgreSQL,
+créée et remplie par `db/init.sql`. Un produit sans règle dans `PROMOTIONS` n’a pas de promotion.
+Une base injoignable ou une table invalide arrête le démarrage, sans repli sur le catalogue du code.
+Un prix modifié en base n’est pris en compte qu’au redémarrage de l’API.
 
 ## Panier et calcul
 
@@ -39,7 +47,7 @@ et `discount_percent` (0 pour les promotions autres qu’un pourcentage).
    calcul acceptent un prix nul et un pourcentage entier entre 0 et 100 inclus.
 
 Exemple de lecture des unités : `{"product_id": "apples", "quantity": 500}` représente 500 g.
-Les frais de livraison, TVA, paiements, stocks, fidélité, persistance et cumul de promotions sont
+Les frais de livraison, TVA, paiements, stocks, fidélité, enregistrement des tickets et cumul de promotions sont
 hors périmètre. Une nouvelle règle éventuelle sera annoncée explicitement en séance.
 
 ## Contrat HTTP
@@ -75,7 +83,8 @@ types invalides ou produit inconnu donnent **HTTP 422**, avec un champ `detail` 
 Les erreurs de schéma sont une liste d’erreurs FastAPI ; un produit inconnu donne un message métier
 dans `detail`. Il n’y a ni remplacement silencieux d’un produit ni conversion de type.
 
-`GET /catalog` renvoie `{"products": [...]}` avec les quatre produits ci-dessus. `GET /health`
+`GET /catalog` renvoie `{"products": [...]}` avec les quatre produits ci-dessus, ou ceux de la
+base quand `DATABASE_URL` est définie. `GET /health`
 renvoie `{"status": "ok"}` ; `GET /version` renvoie `{"version": "dev"}` en local ou la valeur de
 `APP_VERSION` embarquée au build. Ces deux sondes ne valident pas l’exactitude d’un ticket.
 
@@ -86,6 +95,7 @@ arrondi, recherche produit, agrégation, brut de ligne, réduction 3 pour 2, ré
 choix de promotion, construction de ligne et construction du ticket. Leurs docstrings précisent
 les paramètres, retours et exceptions (`TypeError`, `KeyError`, `ValueError`).
 
-Les 100 cas de `tests/unit/test_checkout.py` ne sont qu’un point de départ sur deux fonctions.
-En J1, tester directement les fonctions, sans serveur, Docker ou cluster. Les tests d’intégration
-de l’API arrivent en J2 : ils appellent route, validation, vrai moteur et sérialisation ensemble.
+Les 100 cas de `tests/unit/test_checkout.py` sont conservés comme point de départ sur deux
+fonctions. `tests/unit/test_j1.py` complète les comportements vérifiés en J1. Les tests
+d’intégration de `tests/integration/test_api.py` appellent route, validation, vrai moteur et
+sérialisation ensemble, en mémoire et sans serveur réseau ni conteneur.

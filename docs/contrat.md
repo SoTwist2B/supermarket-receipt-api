@@ -1,7 +1,7 @@
 # Contrat métier — Supermarket Receipt
 
-Ce document est la référence fonctionnelle de l’exercice. La version de fin de J2 corrige les
-défauts étudiés en J1 et ajoute des tests unitaires et HTTP. On travaille sur une caisse
+Ce document est la référence fonctionnelle de l’exercice. Le complément de J3 ajoute la lecture
+du catalogue dans PostgreSQL au moteur corrigé en J1 et testé en J2. On travaille sur une caisse
 simplifiée, pas sur une application de paiement ou une réglementation de facturation.
 
 ## Catalogue
@@ -93,9 +93,11 @@ renvoie `{"status": "ok"}` ; `GET /version` renvoie `{"version": "dev"}` en loca
 Les dix fonctions de `src/supermarket_receipt_api/checkout.py` sont indépendantes de FastAPI : validation de quantité,
 arrondi, recherche produit, agrégation, brut de ligne, réduction 3 pour 2, réduction en pourcentage,
 choix de promotion, construction de ligne et construction du ticket. Leurs docstrings précisent
-les paramètres, retours et exceptions (`TypeError`, `KeyError`, `ValueError`).
+les paramètres, retours et exceptions (`TypeError`, `KeyError`, `ValueError`). Trois fonctions
+construisent le catalogue : `make_product`, `build_catalog` et `replace_catalog`.
 
-Les 100 cas de `tests/unit/test_checkout.py` sont conservés comme point de départ sur deux
-fonctions. `tests/unit/test_j1.py` complète les comportements vérifiés en J1. Les tests
-d’intégration de `tests/integration/test_api.py` appellent route, validation, vrai moteur et
-sérialisation ensemble, en mémoire et sans serveur réseau ni conteneur.
+Conservez les tests écrits en J1 et J2. Les nouveaux tests `tests/unit/test_catalog.py` et
+`tests/integration/test_catalog_startup.py` vérifient la construction du catalogue et son
+chargement au démarrage. Ils ne démarrent pas PostgreSQL : la lecture SQL est remplacée dans
+les tests de démarrage. Le fichier `db/init.sql` est lu par un test de cohérence du catalogue ;
+il doit donc être disponible aussi dans l’image Docker qui exécute les tests.

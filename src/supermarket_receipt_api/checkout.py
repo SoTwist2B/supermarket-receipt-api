@@ -7,7 +7,6 @@ l'API peut remplacer le catalogue par défaut par les produits lus dans PostgreS
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from fractions import Fraction
 
 
 @dataclass(frozen=True)

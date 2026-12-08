@@ -53,16 +53,13 @@ jobs:
         run: |
           ${{ matrix.command }}
 
-      - name: "Sauvegarder les rapports de test et couverture"
-        if: always() && matrix.name == 'tests'
+      - name: "Publier le rapport de couverture"
+        if: success() && matrix.name == 'tests'
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
-          path: |
-            .pytest_cache/
-            junit.xml
-            htmlcov/
-          if-no-files-found: ignore
+          name: couverture
+          path: htmlcov/
+          if-no-files-found: error
 
   build:
     name: "Build"
@@ -84,36 +81,9 @@ jobs:
         run: |
           uv build
 
-      - name: "Uploader les artefacts de build"
+      - name: "Publier la distribution"
         uses: actions/upload-artifact@v4
         with:
-          name: package-dist
+          name: distribution
           path: dist/
-
-  read:
-    name: "Read & Download Artifacts"
-    needs: [checks, build]
-    runs-on: "ubuntu-latest"
-    timeout-minutes: 5
-    steps:
-      - name: "Récupérer le code"
-        uses: "actions/checkout@v4"
-        with:
-          persist-credentials: false
-
-      - name: "Télécharger les rapports de test et couverture"
-        uses: actions/download-artifact@v4
-        with:
-          name: test-results
-          path: downloaded-test-results/
-
-      - name: "Télécharger les artefacts de build"
-        uses: actions/download-artifact@v4
-        with:
-          name: package-dist
-          path: downloaded-dist/
-
-      - name: "Vérifier la présence de index.html"
-        run: |
-          echo "=== Vérification du fichier index.html ==="
-          ls -lh downloaded-test-results/htmlcov/index.html
+          if-no-files-found: error

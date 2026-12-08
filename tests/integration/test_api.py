@@ -32,3 +32,43 @@ def test_checkout_missing_required_fields():
     payload = {}
     response = client.post("/checkout", json=payload)
     assert response.status_code == 422
+
+
+def test_checkout_with_promotion_matches_contract():
+    """Vérifie le détail des lignes, la remise et les totaux sur un panier avec promotion."""
+    payload = {
+        "items": [
+            {"product_id": "toothbrush", "quantity": 3},
+            {"product_id": "milk", "quantity": 1},
+        ]
+    }
+    response = client.post("/checkout", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+
+    assert body["lines"] == [
+        {
+            "product_id": "toothbrush",
+            "name": "Brosse à dents",
+            "quantity": 3,
+            "unit": "piece",
+            "unit_price_cents": 99,
+            "subtotal_cents": 297,
+            "discount_cents": 99,
+            "total_cents": 198,
+        },
+        {
+            "product_id": "milk",
+            "name": "Brique de lait",
+            "quantity": 1,
+            "unit": "piece",
+            "unit_price_cents": 100,
+            "subtotal_cents": 100,
+            "discount_cents": 0,
+            "total_cents": 100,
+        },
+    ]
+    assert body["subtotal_cents"] == 397
+    assert body["discount_cents"] == 99
+    assert body["total_cents"] == 298

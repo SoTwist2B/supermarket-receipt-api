@@ -24,8 +24,49 @@ permissions:
   contents: "read"
 
 jobs:
-  format:
-    name: "Format"
+  checks:
+    name: "CI (${{ matrix.name }})"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "lint"
+            command: "uv run ruff check ."
+          - name: "format"
+            command: "uv run ruff format --check ."
+          - name: "tests"
+            command: "uv run pytest tests/unit tests/integration -v --durations=0 --cov=supermarket_receipt_api --cov-report=html"
+    steps:
+      - name: "Récupérer le code"
+        uses: "actions/checkout@v4"
+        with:
+          persist-credentials: false
+
+      - name: "Préparer l'environnement"
+        uses: ./.github/actions/preparer
+        with:
+          python-version: "3.13"
+
+      - name: "Exécuter le contrôle"
+        run: |
+          ${{ matrix.command }}
+
+      - name: "Sauvegarder les rapports de test et couverture"
+        if: always() && matrix.name == 'tests'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            .pytest_cache/
+            junit.xml
+            htmlcov/
+          if-no-files-found: ignore
+
+  build:
+    name: "Build"
+    needs: [checks]
     runs-on: "ubuntu-latest"
     timeout-minutes: 5
     steps:
@@ -39,16 +80,19 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: "Synchroniser les dépendances verrouillées"
+      - name: "Construire le paquet"
         run: |
-          uv sync --locked
+          uv build
 
-      - name: "Vérifier le formatage du code"
-        run: |
-          uv run ruff format --check .
+      - name: "Uploader les artefacts de build"
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-dist
+          path: dist/
 
-  lint:
-    name: "Lint"
+  read:
+    name: "Read & Download Artifacts"
+    needs: [checks, build]
     runs-on: "ubuntu-latest"
     timeout-minutes: 5
     steps:
@@ -57,67 +101,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: "Préparer l'environnement"
-        uses: ./.github/actions/preparer
+      - name: "Télécharger les rapports de test et couverture"
+        uses: actions/download-artifact@v4
         with:
-          python-version: "3.13"
+          name: test-results
+          path: downloaded-test-results/
 
-      - name: "Synchroniser les dépendances verrouillées"
-        run: |
-          uv sync --locked
-
-      - name: "Vérifier le lint du code"
-        run: |
-          uv run ruff check .
-
-  test:
-    name: "Test"
-    runs-on: "ubuntu-latest"
-    timeout-minutes: 5
-    steps:
-      - name: "Récupérer le code"
-        uses: "actions/checkout@v4"
+      - name: "Télécharger les artefacts de build"
+        uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
+          name: package-dist
+          path: downloaded-dist/
 
-      - name: "Préparer l'environnement"
-        uses: ./.github/actions/preparer
-        with:
-          python-version: "3.13"
-
-      - name: "Synchroniser les dépendances verrouillées"
+      - name: "Vérifier la présence de index.html"
         run: |
-          uv sync --locked
-
-      - name: "Exécuter les tests unitaires"
-        run: |
-          uv run pytest tests/unit -q
-
-  image:
-    name: "Image"
-    runs-on: "ubuntu-latest"
-    needs: [format, lint, test]
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: "Récupérer le code"
-        uses: "actions/checkout@v4"
-        with:
-          persist-credentials: false
-
-      - name: "Configurer Docker Buildx"
-        uses: docker/setup-buildx-action@v3
-
-      - name: "Connexion à GHCR"
-        env:
-          TOKEN: ${{ github.token }}
-        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-
-      - name: "Construire et pousser l'image"
-        run: |
-          IMAGE_NAME="ghcr.io/sotwist2b/supermarket-api"
-          TAG="${IMAGE_NAME}:${{ github.sha }}"
-          docker build -t "$TAG" -t "${IMAGE_NAME}:latest" .
-          docker push "$TAG"
-          docker push "${IMAGE_NAME}:latest"
+          echo "=== Vérification du fichier index.html ==="
+          ls -lh downloaded-test-results/htmlcov/index.html

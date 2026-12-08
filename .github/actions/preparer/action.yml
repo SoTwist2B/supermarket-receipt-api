@@ -1,19 +1,15 @@
-name: 'Préparer l''environnement'
-description: 'Installe Python et uv avec le cache activé'
-inputs:
-  python-version:
-    description: 'Version de Python à installer'
-    required: false
-    default: '3.10'
+name: "Préparer le projet"
+description: "Installe uv et Python 3.13, puis les dépendances verrouillées, avec le cache uv."
+
 runs:
   using: "composite"
   steps:
-    - name: "Installer Python"
-      uses: "actions/setup-python@v5"
+    - name: "Préparer Python et uv"
+      uses: "astral-sh/setup-uv@v10.2.0"
       with:
-        python-version: ${{ inputs.python-version }}
-
-    - name: "Installer l'outil uv"
-      uses: "astral-sh/setup-uv@v5"
-      with:
+        python-version: "3.13"
         enable-cache: true
+
+    - name: "Installer les dépendances verrouillées"
+      run: "uv sync --locked"
+      shell: "bash"

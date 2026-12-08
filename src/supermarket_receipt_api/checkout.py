@@ -326,7 +326,7 @@ def percentage_discount_cents(subtotal_cents: int, discount_percent: int) -> int
         raise ValueError("subtotal_cents doit être supérieur ou égal à 0.")
     if not 0 <= discount_percent <= 100:
         raise ValueError("discount_percent doit être compris entre 0 et 100 inclus.")
-    return round(Fraction(subtotal_cents * discount_percent, 100))
+    return round_half_up(subtotal_cents * discount_percent, 100)
 
 
 def line_discount_cents(product_id: str, quantity: int) -> int:

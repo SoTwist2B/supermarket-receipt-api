@@ -36,6 +36,12 @@ jobs:
 
       - name: "Préparer l'environnement"
         uses: ./.github/actions/preparer
+        with:
+          python-version: "3.13"
+
+      - name: "Synchroniser les dépendances verrouillées"
+        run: |
+          uv sync --locked
 
       - name: "Vérifier le formatage du code"
         run: |
@@ -53,15 +59,44 @@ jobs:
 
       - name: "Préparer l'environnement"
         uses: ./.github/actions/preparer
+        with:
+          python-version: "3.13"
+
+      - name: "Synchroniser les dépendances verrouillées"
+        run: |
+          uv sync --locked
 
       - name: "Vérifier le lint du code"
         run: |
           uv run ruff check .
 
+  test:
+    name: "Test"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 5
+    steps:
+      - name: "Récupérer le code"
+        uses: "actions/checkout@v4"
+        with:
+          persist-credentials: false
+
+      - name: "Préparer l'environnement"
+        uses: ./.github/actions/preparer
+        with:
+          python-version: "3.13"
+
+      - name: "Synchroniser les dépendances verrouillées"
+        run: |
+          uv sync --locked
+
+      - name: "Exécuter les tests unitaires"
+        run: |
+          uv run pytest tests/unit -q
+
   image:
     name: "Image"
     runs-on: "ubuntu-latest"
-    needs: [format, lint]
+    needs: [format, lint, test]
     permissions:
       contents: read
       packages: write

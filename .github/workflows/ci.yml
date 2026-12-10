@@ -7,14 +7,14 @@ on:
       - feature/integration-tests
       - td/j3
     paths-ignore:
-      - '**/*.md'
+      - "**/*.md"
   pull_request:
     branches:
       - main
       - feature/integration-tests
       - td/j3
     paths-ignore:
-      - '**/*.md'
+      - "**/*.md"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
@@ -22,6 +22,7 @@ concurrency:
 
 permissions:
   contents: "read"
+  packages: "read"
 
 jobs:
   checks:
@@ -87,3 +88,39 @@ jobs:
           name: distribution
           path: dist/
           if-no-files-found: error
+
+  deploy:
+    name: "Deploy local"
+    needs: [build]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_LOCAL_DEPLOY == 'true'
+    runs-on: [self-hosted, docker-td]
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-supermarket-td
+      cancel-in-progress: false
+    steps:
+      - name: "Récupérer le code"
+        uses: "actions/checkout@v4"
+        with:
+          persist-credentials: false
+
+      - name: "Démarrer la stack Compose"
+        env:
+          API_IMAGE: ghcr.io/${{ github.repository_owner }}/supermarket-receipt-api:${{ github.sha }}
+        run: |
+          docker compose pull api db
+          docker compose up -d --remove-orphans
+
+      - name: "Vérifier /version"
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8000/version; then
+              echo ""
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Timeout en attendant http://localhost:8000/version"
+          docker compose ps
+          docker compose logs --tail=50
+          exit 1

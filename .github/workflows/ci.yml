@@ -106,9 +106,10 @@ jobs:
 
       - name: "Démarrer la stack Compose"
         env:
-          API_IMAGE: ghcr.io/${{ github.repository_owner }}/supermarket-receipt-api:${{ github.sha }}
+          API_IMAGE: supermarket-receipt-api:${{ github.sha }}
         run: |
-          docker compose pull api db
+          docker build -t "$API_IMAGE" .
+          docker compose pull db
           docker compose up -d --remove-orphans
 
       - name: "Vérifier /version"
